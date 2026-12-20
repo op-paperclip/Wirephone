@@ -4,7 +4,8 @@ A firmware fork of [mulfyx/wiphone-lab](https://github.com/mulfyx/wiphone-lab) w
 
 The video below demonstrates the WireGuard menu:
 
-[Watch the WireGuard menu demonstration](assets/wireguard_test.mp4)
+https://github.com/user-attachments/assets/592ba5c7-cf4c-43ab-9b38-6ea0baff43dd
+
 
 ## Features
 
