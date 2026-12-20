@@ -1,0 +1,9 @@
+build/
+*.wad
+*.WAD
+*.lmp
+*.LMP
+*.zip
+*.bin
+*.elf
+*.map

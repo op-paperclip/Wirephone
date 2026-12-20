@@ -1,0 +1,223 @@
+{
+  "_license": "WiPhone Public License v1.0",
+  "schema": 1,
+  "standard": {
+    "id": "SYSSTD240V1",
+    "freeze_state": "FROZEN",
+    "warmups": 1,
+    "repetitions": 9,
+    "serialization_contract": "IEEE_CRC32_LE_MEMCPY_FLOAT_BITS_V1",
+    "work_crc_contract": "U16_TEST_ID_U32_WORKLOAD_U32_ACTUAL_CRC_V1",
+    "hardware": {
+      "cpu_mhz": 240,
+      "core_count": 2,
+      "psram_required": true,
+      "frame_width": 240,
+      "frame_height": 320,
+      "pixel_format": "RGB565",
+      "frame_bytes": 153600,
+      "flash_hz": 80000000,
+      "flash_mode": "DIO",
+      "tft_spi_hz": 27000000,
+      "supported_hardware_crc32": ["0x9BE6EE6D"]
+    },
+    "domains": [
+      {"symbol": "CPU", "id": 1, "name": "CPU"},
+      {"symbol": "MEMORY", "id": 2, "name": "Memory"},
+      {"symbol": "CODEC", "id": 3, "name": "Codecs"},
+      {"symbol": "GRAPHICS", "id": 4, "name": "Graphics"},
+      {"symbol": "DISPLAY", "id": 5, "name": "Display"},
+      {"symbol": "STORAGE", "id": 6, "name": "Storage"}
+    ],
+    "tests": [
+      {
+        "symbol": "CPU_INT_MIX", "id": 257, "name": "INT_MIX", "domain": "CPU",
+        "workload_units": 1048576, "unit": "iterations", "oracle": "HOST_SAFE",
+        "output_contract": "U32_STATE_U32_ACC_V1",
+        "expected_crc32": "0xACC40BFD", "golden_state": "FROZEN", "reference_time_us": 193703
+      },
+      {
+        "symbol": "CPU_Q16_FIR", "id": 258, "name": "Q16_FIR", "domain": "CPU",
+        "workload_units": 131072, "unit": "output_samples", "oracle": "HOST_SAFE",
+        "output_contract": "U32_SEED_U32_ROLL_I64_SUM_U32_SAT_16XI32_HISTORY_V1",
+        "expected_crc32": "0x9437E4F5", "golden_state": "FROZEN", "reference_time_us": 260578
+      },
+      {
+        "symbol": "CPU_FLOAT_POLY", "id": 259, "name": "FLOAT_POLY", "domain": "CPU",
+        "workload_units": 262144, "unit": "inputs", "oracle": "TARGET_ONLY",
+        "output_contract": "U32_SEED_F32_SUM_F32_ROLL_V1",
+        "expected_crc32": "0x11032658", "golden_state": "FROZEN", "reference_time_us": 134276
+      },
+      {
+        "symbol": "CPU_DOUBLE_POLY", "id": 260, "name": "DOUBLE_POLY", "domain": "CPU",
+        "workload_units": 32768, "unit": "inputs", "oracle": "TARGET_ONLY",
+        "output_contract": "U32_SEED_F64_SUM_F64_ROLL_V1",
+        "expected_crc32": "0x839D748F", "golden_state": "FROZEN", "reference_time_us": 260296
+      },
+      {
+        "symbol": "CPU_DUAL_INT_MIX", "id": 261, "name": "DUAL_INT_MIX", "domain": "CPU",
+        "workload_units": 1048576, "unit": "combined_iterations", "oracle": "HOST_SAFE",
+        "output_contract": "CORE0_U32_STATE_U32_ACC_CORE1_U32_STATE_U32_ACC_V1",
+        "expected_crc32": "0x61F0AA47", "golden_state": "FROZEN", "reference_time_us": 97175
+      },
+      {
+        "symbol": "MEMORY_INTERNAL_SEQUENTIAL", "id": 513, "name": "INTERNAL_SEQ", "domain": "MEMORY",
+        "workload_units": 4194304, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0xED80D442", "golden_state": "FROZEN", "reference_time_us": 246541
+      },
+      {
+        "symbol": "MEMORY_INTERNAL_MEMCPY", "id": 514, "name": "INTERNAL_MEMCPY", "domain": "MEMORY",
+        "workload_units": 16777216, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0xFADE6480", "golden_state": "FROZEN", "reference_time_us": 88418
+      },
+      {
+        "symbol": "MEMORY_PSRAM_SEQUENTIAL", "id": 515, "name": "PSRAM_SEQ", "domain": "MEMORY",
+        "workload_units": 1048576, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0xC0DAC3D9", "golden_state": "FROZEN", "reference_time_us": 168501
+      },
+      {
+        "symbol": "MEMORY_PSRAM_MEMCPY", "id": 516, "name": "PSRAM_MEMCPY", "domain": "MEMORY",
+        "workload_units": 1048576, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0x8C0399CC", "golden_state": "FROZEN", "reference_time_us": 216957
+      },
+      {
+        "symbol": "MEMORY_INTERNAL_TO_PSRAM", "id": 517, "name": "INTERNAL_TO_PSRAM", "domain": "MEMORY",
+        "workload_units": 1048576, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0x1FB01F0A", "golden_state": "FROZEN", "reference_time_us": 144269
+      },
+      {
+        "symbol": "MEMORY_PSRAM_TO_INTERNAL", "id": 518, "name": "PSRAM_TO_INTERNAL", "domain": "MEMORY",
+        "workload_units": 2097152, "unit": "logical_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "DESTINATION_BYTES_U32_SINK_V1",
+        "expected_crc32": "0x93FDCD0B", "golden_state": "FROZEN", "reference_time_us": 156088
+      },
+      {
+        "symbol": "CODEC_MULAW", "id": 769, "name": "G711_MULAW", "domain": "CODEC",
+        "workload_units": 65536, "unit": "pcm_samples", "oracle": "HOST_SAFE",
+        "output_contract": "U32_ENCODED_U32_DECODED_ENCODED_BYTES_I16LE_DECODED_V1",
+        "expected_crc32": "0xDF7A479A", "golden_state": "FROZEN", "reference_time_us": 73052
+      },
+      {
+        "symbol": "CODEC_ALAW", "id": 770, "name": "G711_ALAW", "domain": "CODEC",
+        "workload_units": 65536, "unit": "pcm_samples", "oracle": "HOST_SAFE",
+        "output_contract": "U32_ENCODED_U32_DECODED_ENCODED_BYTES_I16LE_DECODED_V1",
+        "expected_crc32": "0xE7BED72C", "golden_state": "FROZEN", "reference_time_us": 69161
+      },
+      {
+        "symbol": "CODEC_G722", "id": 771, "name": "G722", "domain": "CODEC",
+        "workload_units": 16384, "unit": "pcm_samples", "oracle": "HOST_SAFE",
+        "output_contract": "U32_ENCODED_U32_DECODED_ENCODED_BYTES_I16LE_DECODED_V1",
+        "expected_crc32": "0x00EBBFDF", "golden_state": "FROZEN", "reference_time_us": 195688
+      },
+      {
+        "symbol": "GRAPHICS_SCENES", "id": 1025, "name": "GRAPHICS_SCENES", "domain": "GRAPHICS",
+        "workload_units": 4, "unit": "full_screen_scenes", "oracle": "TARGET_ONLY",
+        "output_contract": "FINAL_RGB565_FRAME_PIXELS_LE_V1",
+        "expected_crc32": "0xB7D32E94", "golden_state": "FROZEN", "reference_time_us": 247224
+      },
+      {
+        "symbol": "DISPLAY_PUSH", "id": 1281, "name": "DISPLAY_PUSH", "domain": "DISPLAY",
+        "workload_units": 153600, "unit": "completed_transfer_bytes", "oracle": "TARGET_ONLY",
+        "output_contract": "CRC32_LE_OF_U32_FRAME_CRC_U32_COMPLETED_BYTES_V1",
+        "expected_crc32": "0x37BE80AC", "golden_state": "FROZEN", "reference_time_us": 59919
+      },
+      {
+        "symbol": "STORAGE_FLASH_READ", "id": 1537, "name": "FLASH_READ", "domain": "STORAGE",
+        "workload_units": 1048576, "unit": "raw_read_bytes", "oracle": "HOST_SAFE",
+        "output_contract": "ORDERED_RAW_READ_STREAM_BYTES_V1",
+        "expected_crc32": "0x4C1D1D16", "golden_state": "FROZEN", "reference_time_us": 207543
+      }
+    ]
+  },
+  "workloads": {
+    "int_mix": {"seed": "0x6D2B79F5", "multiplier": "0x9E3779B1", "increment": "0x7F4A7C15"},
+    "dual_int_mix": {"core0_seed": "0x13579BDF", "core1_seed": "0x2468ACE1", "iterations_per_core": 524288},
+    "q16_fir": {
+      "seed": "0xA341316C",
+      "taps": 16,
+      "coefficients_q16": [2048, -3072, 4096, 6144, 8192, 10240, 12288, 16384, 16384, 12288, 10240, 8192, 6144, 4096, -3072, 2048]
+    },
+    "float_poly": {
+      "seed": "0xC8013EA4",
+      "coefficient_bits": ["0x3E000000", "0xBE800000", "0x3EC00000", "0xBF000000", "0x3F200000", "0xBF400000", "0x3F600000", "0xBF800000"]
+    },
+    "double_poly": {
+      "seed": "0xAD90777D",
+      "coefficient_bits": ["0x3FC0000000000000", "0xBFD0000000000000", "0x3FD8000000000000", "0xBFE0000000000000", "0x3FE4000000000000", "0xBFE8000000000000", "0x3FEC000000000000", "0xBFF0000000000000"]
+    },
+    "memory": {
+      "internal_buffer_bytes": 16384,
+      "psram_buffer_bytes": 262144,
+      "traffic_contract": "PER_TEST_WORKLOAD_UNITS_V1",
+      "chunk_bytes": 16384,
+      "seed": "0x91E10DA5"
+    },
+    "codec": {"pcm_samples": 65536, "pcm_seed": "0xD00DFEED", "g722_rate": 64000, "g722_options": 0},
+    "graphics": {
+      "scene_count": 4,
+      "primitive_count": 48,
+      "x_modulus": 300,
+      "x_bias": 30,
+      "y_modulus": 380,
+      "y_bias": 30,
+      "rectangle_min": 4,
+      "rectangle_span": 52,
+      "circle_min": 2,
+      "circle_span": 24,
+      "label_ascii": "SYSBENCH",
+      "render_contract": "FULL_CLEAR_XORSHIFT48_CLAMPED_VARIANT_PRIMITIVES_BUILTIN_FONT1_V1",
+      "scene_seeds": [
+        "0x10203040", "0x21314151", "0x32425262", "0x43536373"
+      ]
+    },
+    "storage": {
+      "blob_bytes": 65536,
+      "read_repetitions": 16,
+      "read_chunk_bytes": 4096,
+      "seed": "0x5A17B10B",
+      "magic_ascii": "WIPHONE-SYSBEN1!",
+      "mapping_contract": "CACHE2PHYS_BLOB_WITHIN_RUNNING_APP_PARTITION_V1"
+    }
+  },
+  "scoring": {
+    "individual_algorithm": "ROUND_HALF_UP_1000_REFERENCE_DIV_MEDIAN_V1",
+    "algorithm": "LOG2_Q24_EXP2_Q31_V1",
+    "domain_weighting": "EQUAL_SUBTEST_GEOMEAN_V1",
+    "global_weighting": "EQUAL_SIX_DOMAIN_GEOMEAN_V1",
+    "score_scale": 1000,
+    "max_score": 1000000,
+    "exp2_fraction_q31": [
+      "0xB504F334", "0x9837F052", "0x8B95C1E4", "0x85AAC368",
+      "0x82CD8699", "0x8164D1F4", "0x80B1ED50", "0x8058D7D3",
+      "0x802C6437", "0x8016302F", "0x800B179D", "0x80058BAF",
+      "0x8002C5D0", "0x800162E6", "0x8000B173", "0x800058B9",
+      "0x80002C5D", "0x8000162E", "0x80000B17", "0x8000058C",
+      "0x800002C6", "0x80000163", "0x800000B1", "0x80000059"
+    ],
+    "geomean_unit_vectors": [
+      {"values": [1000], "expected": 1000},
+      {"values": [500, 2000], "expected": 1000},
+      {"values": [100, 400, 1600], "expected": 400},
+      {"values": [1, 2], "expected": 1},
+      {"values": [2, 8], "expected": 4},
+      {"values": [3, 7, 11, 13, 17, 19], "expected": 10}
+    ]
+  },
+  "extended": {
+    "id": "SYSEXT240V1",
+    "standard_core_id": "SYSSTD240V1",
+    "diagnostics": [
+      {"identifier": "PASSIVE_TELEMETRY", "mask_bit": 0, "permission": "always", "reports_bytes": true},
+      {"identifier": "SPIFFS_SCRATCH", "mask_bit": 1, "permission": "spiffs", "reports_bytes": true},
+      {"identifier": "SD_SCRATCH", "mask_bit": 2, "permission": "sd", "reports_bytes": true},
+      {"identifier": "RAW_VSPI_LCD_DMA", "mask_bit": 4, "permission": "dma", "reports_bytes": true},
+      {"identifier": "WIFI_FRAMED_ECHO", "mask_bit": 8, "permission": "network", "reports_bytes": true},
+      {"identifier": "AUDIO_SKIP_UNSAFE_RESTORE", "mask_bit": 0, "permission": "always", "reports_bytes": false}
+    ]
+  }
+}

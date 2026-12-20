@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "profile_id": "WIPHONE_RETRO_GO_PRBOOM_DEMO1_V1",
+  "engine": {
+    "repository": "https://github.com/ducalex/retro-go.git",
+    "retro_go_commit": "4ced120669750ca7228fd0414211430c1d923166",
+    "retro_go_root_tree": "d946cdbb87b356bd4cb459b3a10c058f359cf998",
+    "component_path": "prboom-go/components/prboom",
+    "upstream_component_tree": "374d0890cb2e9ea2fe804316ba5c4d08066e351c",
+    "filtered_vendor_tree": "b38aba8ea2121a0d8b3eeb1d37dde354f2ee4e68",
+    "version": "2.5.0"
+  },
+  "layout": {
+    "app_partition_address": 65536,
+    "app_partition_size": 6553600,
+    "wad_address": 2097152
+  },
+  "wad": {
+    "vfs_path": "/wad/doom1.wad",
+    "size": 4196020,
+    "sha256": "1d7d43be501e67d927e415e0b8f3e29c3bf33075e859721816f652a526cac771"
+  },
+  "demo": {
+    "name": "demo1",
+    "size": 20118,
+    "sha256": "7f32ed06308fc14d7fbe87baf9e318f3500516d724ce69a32b339d588ba1fe1b",
+    "crc32": "D23C5D35",
+    "expected_gametics": 5026,
+    "expected_commands": 5026,
+    "expected_markers": 1,
+    "state_crc_format": 3,
+    "state_crc_format_name": "retro-go-prboom-2.5.0-canonical-v3",
+    "expected_state_crc32": "45D222B5",
+    "checkpoints": {
+      "1": "284705B3",
+      "93": "D0608AA8",
+      "1000": "9EE4D040",
+      "2500": "450EC051",
+      "4000": "5CF5EE39",
+      "5026": "45D222B5"
+    }
+  },
+  "runtime": {
+    "minimum_tics_per_second": 35,
+    "framebuffer_bytes": 0,
+    "video": false,
+    "audio": false,
+    "network": false,
+    "uart_baud": 500000,
+    "cpu_frequency_mhz": 240,
+    "task_stack_bytes": 65536,
+    "task_core": 1,
+    "task_priority": 2,
+    "minimum_stack_free_bytes": 4096,
+    "minimum_internal_free_bytes": 16384,
+    "minimum_internal_largest_bytes": 8192,
+    "timing_capacity": 8192,
+    "psram_allocation_policy": "PRBOOM_DEDICATED_PSRAM_V1"
+  }
+}

@@ -1,0 +1,250 @@
+--- a/d_main.c
++++ b/d_main.c
+@@ -64,6 +64,9 @@
+ #include "i_sound.h"
+ #include "i_video.h"
+ #include "g_game.h"
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++#include "d_bench.h"
++#endif
+ #include "hu_stuff.h"
+ #include "wi_stuff.h"
+ #include "st_stuff.h"
+@@ -354,8 +357,24 @@
+             D_DoAdvanceDemo ();
+           M_Ticker ();
+           G_Ticker ();
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++          if (D_BenchmarkDone())
++            {
++              D_BenchmarkFinish(gametic);
++              return;
++            }
++#endif
+           gametic++;
+           maketic++;
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++          D_BenchmarkCheckpoint(gametic);
++          if (G_BenchmarkCompleteDemo(gametic))
++            {
++              D_BenchmarkFinish(gametic);
++              G_BenchmarkCleanupDemo();
++              return;
++            }
++#endif
+         }
+       else
+         TryRunTics (); // will run at least one tic
+@@ -1047,6 +1066,9 @@
+   }
+   else if ((p = M_CheckParm("-timedemo")) && ++p < myargc)
+   {
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++    D_BenchmarkReset();
++#endif
+     singletics = true;
+     timingdemo = true;            // show stats after quit
+     G_DeferedPlayDemo(myargv[p]);
+--- a/g_game.c
++++ b/g_game.c
+@@ -80,6 +80,9 @@
+ #include "d_deh.h"              // Ty 3/27/98 deh declarations
+ #include "p_inter.h"
+ #include "g_game.h"
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++#include "d_bench.h"
++#endif
+ #include "lprintf.h"
+ #include "i_main.h"
+ #include "i_system.h"
+@@ -95,6 +98,7 @@
+ static int demolength; // check for overrun (missing DEMOMARKER)
+ static FILE    *demofp; /* cph - record straight to file */
+ static const byte *demo_p;
++static int demolumpnum = -1;
+ static short    consistancy[MAXPLAYERS][BACKUPTICS];
+ 
+ gameaction_t    gameaction;
+@@ -766,7 +770,13 @@
+           memcpy(cmd, &netcmds[i][buf], sizeof *cmd);
+ 
+           if (demoplayback)
+-            G_ReadDemoTiccmd (cmd);
++            {
++              G_ReadDemoTiccmd (cmd);
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++              if (D_BenchmarkDone())
++                return;
++#endif
++            }
+           if (demorecording)
+             G_WriteDemoTiccmd (cmd);
+ 
+@@ -872,6 +882,9 @@
+     {
+     case GS_LEVEL:
+       P_Ticker ();
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++      D_BenchmarkPTickerCompleted();
++#endif
+       ST_Ticker ();
+       AM_Ticker ();
+       HU_Ticker ();
+@@ -892,6 +905,9 @@
+     default:
+       break;
+     }
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++  D_BenchmarkGTickerCompleted();
++#endif
+ }
+ 
+ //
+@@ -2132,6 +2148,33 @@
+ {
+   unsigned char at = 0; // e6y: tasdoom stuff
+ 
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++  if (demoplayback)
++    {
++      const byte *demo_end = demobuffer + demolength;
++      size_t command_size = longtics ? 5u : 4u;
++      uint64_t boundary_us = I_BenchmarkNowUS();
++
++      if (demo_p >= demo_end)
++        {
++          D_BenchmarkAbortAt(boundary_us, "DEMO_MISSING_MARKER");
++          return;
++        }
++      if (*demo_p == DEMOMARKER)
++        {
++          D_BenchmarkAbortAt(boundary_us, "DEMO_MARKER_IN_TICKER");
++          return;
++        }
++      if ((size_t)(demo_end - demo_p) < command_size)
++        {
++          D_BenchmarkAbortAt(boundary_us, "DEMO_TRUNCATED_COMMAND");
++          return;
++        }
++      if (!D_BenchmarkCommandAt(boundary_us, gametic))
++        return;
++    }
++#endif
++
+   if (*demo_p == DEMOMARKER)
+     G_CheckDemoStatus();      // end of demo data stream
+   else if (demoplayback && demo_p + (longtics?5:4) > demobuffer + demolength)
+@@ -2162,6 +2205,46 @@
+     }
+ }
+ 
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++boolean G_BenchmarkCompleteDemo(int completed_gametics)
++{
++  const byte *demo_end;
++  uint64_t boundary_us;
++
++  if (!demoplayback)
++    return false;
++  demo_end = demobuffer + demolength;
++  if (demo_p < demo_end && *demo_p != DEMOMARKER)
++    return false;
++  boundary_us = I_BenchmarkNowUS();
++  if (demo_p >= demo_end)
++    D_BenchmarkAbortAt(boundary_us, "DEMO_MISSING_MARKER");
++  else if (demo_p + 1 != demo_end)
++    D_BenchmarkAbortAt(boundary_us, "DEMO_TRAILING_DATA");
++  else
++    {
++      ++demo_p;
++      D_BenchmarkMarkerAt(boundary_us, completed_gametics);
++    }
++  return true;
++}
++
++void G_BenchmarkCleanupDemo(void)
++{
++  if (demolumpnum != -1)
++    {
++      W_UnlockLumpNum(demolumpnum);
++      demolumpnum = -1;
++    }
++  demoplayback = false;
++  timingdemo = false;
++  singledemo = false;
++  demobuffer = NULL;
++  demo_p = NULL;
++  demolength = 0;
++}
++#endif
++
+ /* Demo limits removed -- killough
+  * cph - record straight to file
+  */
+@@ -2550,7 +2633,6 @@
+   gameaction = ga_playdemo;
+ }
+ 
+-static int demolumpnum = -1;
+ 
+ static int G_GetOriginalDoomCompatLevel(int ver)
+ {
+@@ -2817,6 +2899,27 @@
+ 
+   demo_p = G_ReadDemoHeader(demobuffer, demolength, true);
+ 
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++  {
++    int active_players = 0;
++    int player;
++
++    if (demo_p == NULL || demo_p >= demobuffer + demolength)
++      {
++        D_BenchmarkAbortAt(I_BenchmarkNowUS(), "DEMO_HEADER");
++        return;
++      }
++    for (player = 0; player < MAXPLAYERS; ++player)
++      active_players += playeringame[player] ? 1 : 0;
++    if (active_players != 1 || consoleplayer < 0 || consoleplayer >= MAXPLAYERS
++        || !playeringame[consoleplayer])
++      {
++        D_BenchmarkAbortAt(I_BenchmarkNowUS(), "DEMO_PLAYERS");
++        return;
++      }
++  }
++#endif
++
+   gameaction = ga_nothing;
+   usergame = false;
+ 
+@@ -2844,12 +2947,17 @@
+ 
+   if (timingdemo)
+     {
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++      D_BenchmarkAbortAt(I_BenchmarkNowUS(), "UNEXPECTED_DEMO_STATUS");
++      return true;
++#else
+       int endtime = I_GetTime();
+       // killough -- added fps information and made it work for longer demos:
+       unsigned realtics = endtime-starttime;
+       I_Error ("Timed %u gametics in %u realtics = %-.1f frames per second",
+                (unsigned) gametic,realtics,
+                (unsigned) gametic * (double) TICRATE / realtics);
++#endif
+     }
+ 
+   if (demoplayback)
+--- a/g_game.h
++++ b/g_game.h
+@@ -69,6 +69,10 @@
+ void G_DoPlayDemo(void);
+ void G_DoCompleted(void);
+ void G_ReadDemoTiccmd(ticcmd_t *cmd);
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++boolean G_BenchmarkCompleteDemo(int completed_gametics);
++void G_BenchmarkCleanupDemo(void);
++#endif
+ void G_WriteDemoTiccmd(ticcmd_t *cmd);
+ void G_DoWorldDone(void);
+ void G_Compatibility(void);

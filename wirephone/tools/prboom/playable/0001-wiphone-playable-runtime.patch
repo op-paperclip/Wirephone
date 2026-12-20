@@ -1,0 +1,122 @@
+diff --git a/d_client.c b/d_client.c
+--- a/d_client.c
++++ b/d_client.c
+@@ -463,6 +463,10 @@ void TryRunTics (void)
+         else
+ #endif
+-          // I_uSleep(ms_to_next_tick*1000);
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++          I_uSleep(1000);
++#else
++          // I_uSleep(ms_to_next_tick*1000);
++#endif
+       }
+       if (I_GetTime() - entertime > 10) {
+ #ifdef HAVE_NET
+diff --git a/p_saveg.h b/p_saveg.h
+--- a/p_saveg.h
++++ b/p_saveg.h
+@@ -62,5 +62,9 @@
+ extern byte *save_p;
+ void CheckSaveGame(size_t,const char*, int);              /* killough */
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++#define CheckSaveGame(a) (CheckSaveGame)(a, "prboom", __LINE__)
++#else
+ #define CheckSaveGame(a) (CheckSaveGame)(a, __FILE__, __LINE__)
++#endif
+
+ #endif
+
+diff --git a/z_zone.h b/z_zone.h
+--- a/z_zone.h
++++ b/z_zone.h
+@@ -96,14 +96,19 @@
+ #ifdef INSTRUMENTED
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++#define Z_CALLSITE_FILE "prboom"
++#else
++#define Z_CALLSITE_FILE __FILE__
++#endif
+ /* cph - save space if not debugging, don't require file
+  * and line to memory calls */
+-#define Z_Free(a)          (Z_Free)     (a,      __FILE__,__LINE__)
+-#define Z_FreeTags(a,b)    (Z_FreeTags) (a,b,-1, __FILE__,__LINE__)
+-#define Z_ChangeTag(a,b)   (Z_ChangeTag)(a,b,    __FILE__,__LINE__)
+-#define Z_Malloc(a,b,c)    (Z_Malloc)   (a,b,c,  __FILE__,__LINE__)
+-#define Z_Strdup(a,b,c)    (Z_Strdup)   (a,b,c,  __FILE__,__LINE__)
+-#define Z_Calloc(a,b,c,d)  (Z_Calloc)   (a,b,c,d,__FILE__,__LINE__)
+-#define Z_Realloc(a,b,c,d) (Z_Realloc)  (a,b,c,d,__FILE__,__LINE__)
+-#define Z_CheckHeap()      (Z_CheckHeap)(__FILE__,__LINE__)
++#define Z_Free(a)          (Z_Free)     (a,      Z_CALLSITE_FILE,__LINE__)
++#define Z_FreeTags(a,b)    (Z_FreeTags) (a,b,-1, Z_CALLSITE_FILE,__LINE__)
++#define Z_ChangeTag(a,b)   (Z_ChangeTag)(a,b,    Z_CALLSITE_FILE,__LINE__)
++#define Z_Malloc(a,b,c)    (Z_Malloc)   (a,b,c,  Z_CALLSITE_FILE,__LINE__)
++#define Z_Strdup(a,b,c)    (Z_Strdup)   (a,b,c,  Z_CALLSITE_FILE,__LINE__)
++#define Z_Calloc(a,b,c,d)  (Z_Calloc)   (a,b,c,d,Z_CALLSITE_FILE,__LINE__)
++#define Z_Realloc(a,b,c,d) (Z_Realloc)  (a,b,c,d,Z_CALLSITE_FILE,__LINE__)
++#define Z_CheckHeap()      (Z_CheckHeap)(Z_CALLSITE_FILE,__LINE__)
+ #else
+ #define Z_FreeTags(a,b)    (Z_FreeTags) (a,b,-1)
+ #endif
+diff --git a/r_patch.c b/r_patch.c
+--- a/r_patch.c
++++ b/r_patch.c
+@@ -540,7 +540,12 @@
+
+         oldColumn = (const column_t *)((const byte *)oldColumn + oldColumn->length + 4);
+         countsInColumn[tx].posts_used++;
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++        if (countsInColumn[tx].posts_used > countsInColumn[tx].posts)
++          I_Error("r_patch composite post overflow");
++#else
+         assert(countsInColumn[tx].posts_used <= countsInColumn[tx].posts);
++#endif
+       }
+     }
+
+diff --git a/v_video.c b/v_video.c
+--- a/v_video.c
++++ b/v_video.c
+@@ -46,2 +46,9 @@
+ #include "r_filter.h"
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++#include "esp_heap_caps.h"
++#include "soc/soc_memory_layout.h"
++
++extern void I_TargetFatal(const char *message) __attribute__((noreturn));
++#endif
++
+ #include "lprintf.h"
+@@ -767,7 +773,17 @@ int V_GetPixelDepth(void) {
+ // V_AllocScreen
+ //
+ void V_AllocScreen(screeninfo_t *scrn) {
+-  if (!scrn->not_on_heap)
+-    if ((scrn->byte_pitch * scrn->height) > 0)
+-      scrn->data = malloc(scrn->byte_pitch*scrn->height);
++  if (!scrn->not_on_heap) {
++    const size_t size = (size_t)scrn->byte_pitch * (size_t)scrn->height;
++    if (size > 0) {
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++      scrn->data = heap_caps_malloc(size,
++          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++      if (scrn->data == NULL || !esp_ptr_external_ram(scrn->data))
++        I_TargetFatal("V_AllocScreen: PSRAM allocation failed");
++#else
++      scrn->data = malloc(size);
++#endif
++    }
++  }
+ }
+@@ -788,7 +804,11 @@ void V_AllocScreens(void) {
+ //
+ void V_FreeScreen(screeninfo_t *scrn) {
+   if (!scrn->not_on_heap) {
++#ifdef WIPHONE_PRBOOM_PLAYABLE
++    heap_caps_free(scrn->data);
++#else
+     free(scrn->data);
++#endif
+     scrn->data = NULL;
+   }
+ }

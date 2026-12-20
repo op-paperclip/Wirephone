@@ -1,0 +1,58 @@
+diff --git a/d_main.c b/d_main.c
+--- a/d_main.c
++++ b/d_main.c
+@@ -1133,8 +1133,21 @@
+ // D_DoomMain
+ //
+
++#ifdef WIPHONE_ESP32_TARGET
++boolean D_TargetMutableTablesMatchROM(void)
++{
++  return states != NULL && mobjinfo != NULL &&
++         memcmp(states, rostates, sizeof(rostates)) == 0 &&
++         memcmp(mobjinfo, romobjinfo, sizeof(romobjinfo)) == 0;
++}
++#endif
++
+ void D_DoomMain(void)
+ {
+   D_DoomMainSetup(); // CPhipps - setup out of main execution stack
++#ifdef WIPHONE_ESP32_TARGET
++  if (!D_TargetMutableTablesMatchROM())
++    I_Error("D_DoomMain: mutable state tables differ from ROM templates");
++#endif
+   D_DoomLoop();      // never returns
+ }
+diff --git a/p_map.c b/p_map.c
+--- a/p_map.c
++++ b/p_map.c
+@@ -32,6 +32,8 @@
+  *
+  *-----------------------------------------------------------------------------*/
+
++#include <stdint.h>
++
+ #include "doomstat.h"
+ #include "r_main.h"
+ #include "p_mobj.h"
+@@ -2027,9 +2029,9 @@
+   {
+     for (int i = 0; i < 32; ++i)
+     {
+-      if (((*pool)->used & (1 << i)) == 0)
++      if (((*pool)->used & (UINT32_C(1) << i)) == 0)
+       {
+-        (*pool)->used |= (1 << i);
++        (*pool)->used |= UINT32_C(1) << i;
+         return &((*pool)->blocks[i]);
+       }
+     }
+@@ -2052,7 +2054,7 @@
+     {
+       if (&(*pool)->blocks[i] == node)
+       {
+-        (*pool)->used &= ~(1 << i);
++        (*pool)->used &= ~(UINT32_C(1) << i);
+         if ((*pool)->used == 0)
+         {
+           // Block is all unused, can be freed

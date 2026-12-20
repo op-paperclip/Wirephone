@@ -1,0 +1,403 @@
+--- a/doomtype.h
++++ b/doomtype.h
+@@ -37,23 +37,16 @@
+ #endif
+ 
+ 
+-// Predefined with some OS.
+-#ifdef LINUX
+-#include <values.h>
+-#else
+-#define MAXCHAR		((char)0x7f)
+-#define MAXSHORT	((short)0x7fff)
+-
+-// Max pos 32-bit int.
+-#define MAXINT		((int)0x7fffffff)	
+-#define MAXLONG		((long)0x7fffffff)
+-#define MINCHAR		((char)0x80)
+-#define MINSHORT	((short)0x8000)
+-
+-// Max negative 32-bit integer.
+-#define MININT		((int)0x80000000)	
+-#define MINLONG		((long)0x80000000)
+-#endif
++// Portable replacements for the obsolete <values.h> compatibility names.
++#include <limits.h>
++#define MAXCHAR		CHAR_MAX
++#define MAXSHORT	SHRT_MAX
++#define MAXINT		INT_MAX
++#define MAXLONG		LONG_MAX
++#define MINCHAR		CHAR_MIN
++#define MINSHORT	SHRT_MIN
++#define MININT		INT_MIN
++#define MINLONG		LONG_MIN
+ 
+ 
+ #ifdef __GNUC__
+--- a/m_bbox.h
++++ b/m_bbox.h
+@@ -23,7 +23,7 @@
+ #ifndef __M_BBOX__
+ #define __M_BBOX__
+ 
+-#include <values.h>
++#include "doomtype.h"
+ 
+ #include "m_fixed.h"
+ 
+--- a/p_ceilng.c
++++ b/p_ceilng.c
+@@ -24,6 +24,8 @@
+ rcsid[] = "$Id: p_ceilng.c,v 1.4 1997/02/03 16:47:53 b1 Exp $";
+ 
+ 
++#include <string.h>
++
+ #include "z_zone.h"
+ #include "doomdef.h"
+ #include "p_local.h"
+@@ -201,6 +203,7 @@
+ 	// new door thinker
+ 	rtn = 1;
+ 	ceiling = Z_Malloc (sizeof(*ceiling), PU_LEVSPEC, 0);
++	memset (ceiling, 0, sizeof(*ceiling));
+ 	P_AddThinker (&ceiling->thinker);
+ 	sec->specialdata = ceiling;
+ 	ceiling->thinker.function.acp1 = (actionf_p1)T_MoveCeiling;
+--- a/p_doors.c
++++ b/p_doors.c
+@@ -24,6 +24,8 @@
+ rcsid[] = "$Id: p_doors.c,v 1.4 1997/02/03 16:47:53 b1 Exp $";
+ 
+ 
++#include <string.h>
++
+ #include "z_zone.h"
+ #include "doomdef.h"
+ #include "p_local.h"
+@@ -282,6 +284,7 @@
+ 	// new door thinker
+ 	rtn = 1;
+ 	door = Z_Malloc (sizeof(*door), PU_LEVSPEC, 0);
++	memset (door, 0, sizeof(*door));
+ 	P_AddThinker (&door->thinker);
+ 	sec->specialdata = door;
+ 
+@@ -457,6 +460,7 @@
+     
+     // new door thinker
+     door = Z_Malloc (sizeof(*door), PU_LEVSPEC, 0);
++    memset (door, 0, sizeof(*door));
+     P_AddThinker (&door->thinker);
+     sec->specialdata = door;
+     door->thinker.function.acp1 = (actionf_p1) T_VerticalDoor;
+@@ -507,6 +511,7 @@
+     vldoor_t*	door;
+ 	
+     door = Z_Malloc ( sizeof(*door), PU_LEVSPEC, 0);
++    memset (door, 0, sizeof(*door));
+ 
+     P_AddThinker (&door->thinker);
+ 
+@@ -532,7 +537,8 @@
+     vldoor_t*	door;
+ 	
+     door = Z_Malloc ( sizeof(*door), PU_LEVSPEC, 0);
+-    
++    memset (door, 0, sizeof(*door));
++
+     P_AddThinker (&door->thinker);
+ 
+     sec->specialdata = door;
+--- a/p_enemy.c
++++ b/p_enemy.c
+@@ -1806,9 +1806,21 @@
+ 
+ 
+ 
+-mobj_t*		braintargets[32];
++mobj_t*		braintargets[MAXBRAINTARGETS];
+ int		numbraintargets;
+ int		braintargeton;
++int		brainspitphase;
++
++void P_ResetBrainState (void)
++{
++    int i;
++
++    for (i = 0; i < MAXBRAINTARGETS; ++i)
++	braintargets[i] = NULL;
++    numbraintargets = 0;
++    braintargeton = 0;
++    brainspitphase = 0;
++}
+ 
+ void A_BrainAwake (mobj_t* mo)
+ {
+@@ -1831,6 +1843,8 @@
+ 
+ 	if (m->type == MT_BOSSTARGET )
+ 	{
++	    if (numbraintargets == MAXBRAINTARGETS)
++		I_Error ("A_BrainAwake: too many brain targets");
+ 	    braintargets[numbraintargets] = m;
+ 	    numbraintargets++;
+ 	}
+@@ -1903,10 +1917,8 @@
+     mobj_t*	targ;
+     mobj_t*	newmobj;
+     
+-    static int	easy = 0;
+-	
+-    easy ^= 1;
+-    if (gameskill <= sk_easy && (!easy))
++    brainspitphase ^= 1;
++    if (gameskill <= sk_easy && (!brainspitphase))
+ 	return;
+ 		
+     // shoot a cube at current target
+--- a/p_floor.c
++++ b/p_floor.c
+@@ -25,6 +25,8 @@
+ rcsid[] = "$Id: p_floor.c,v 1.4 1997/02/03 16:47:54 b1 Exp $";
+ 
+ 
++#include <string.h>
++
+ #include "z_zone.h"
+ #include "doomdef.h"
+ #include "p_local.h"
+@@ -280,6 +282,7 @@
+ 	// new floor thinker
+ 	rtn = 1;
+ 	floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
++	memset (floor, 0, sizeof(*floor));
+ 	P_AddThinker (&floor->thinker);
+ 	sec->specialdata = floor;
+ 	floor->thinker.function.acp1 = (actionf_p1) T_MoveFloor;
+@@ -483,9 +486,12 @@
+ 	// new floor thinker
+ 	rtn = 1;
+ 	floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
++	memset (floor, 0, sizeof(*floor));
+ 	P_AddThinker (&floor->thinker);
+ 	sec->specialdata = floor;
+ 	floor->thinker.function.acp1 = (actionf_p1) T_MoveFloor;
++	floor->type = raiseFloor;
++	floor->crush = false;
+ 	floor->direction = 1;
+ 	floor->sector = sec;
+ 	switch(type)
+@@ -536,11 +542,14 @@
+ 		sec = tsec;
+ 		secnum = newsecnum;
+ 		floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
++		memset (floor, 0, sizeof(*floor));
+ 
+ 		P_AddThinker (&floor->thinker);
+ 
+ 		sec->specialdata = floor;
+ 		floor->thinker.function.acp1 = (actionf_p1) T_MoveFloor;
++		floor->type = raiseFloor;
++		floor->crush = false;
+ 		floor->direction = 1;
+ 		floor->sector = sec;
+ 		floor->speed = speed;
+--- a/p_lights.c
++++ b/p_lights.c
+@@ -26,6 +26,8 @@
+ rcsid[] = "$Id: p_lights.c,v 1.5 1997/02/03 22:45:11 b1 Exp $";
+ 
+ 
++#include <string.h>
++
+ #include "z_zone.h"
+ #include "m_random.h"
+ 
+@@ -74,6 +76,7 @@
+     sector->special = 0; 
+ 	
+     flick = Z_Malloc ( sizeof(*flick), PU_LEVSPEC, 0);
++    memset (flick, 0, sizeof(*flick));
+ 
+     P_AddThinker (&flick->thinker);
+ 
+@@ -129,6 +132,7 @@
+     sector->special = 0;	
+ 	
+     flash = Z_Malloc ( sizeof(*flash), PU_LEVSPEC, 0);
++    memset (flash, 0, sizeof(*flash));
+ 
+     P_AddThinker (&flash->thinker);
+ 
+@@ -186,6 +190,7 @@
+     strobe_t*	flash;
+ 	
+     flash = Z_Malloc ( sizeof(*flash), PU_LEVSPEC, 0);
++    memset (flash, 0, sizeof(*flash));
+ 
+     P_AddThinker (&flash->thinker);
+ 
+@@ -343,6 +348,7 @@
+     glow_t*	g;
+ 	
+     g = Z_Malloc( sizeof(*g), PU_LEVSPEC, 0);
++    memset (g, 0, sizeof(*g));
+ 
+     P_AddThinker(&g->thinker);
+ 
+--- a/p_local.h
++++ b/p_local.h
+@@ -128,6 +128,13 @@
+ //
+ void P_NoiseAlert (mobj_t* target, mobj_t* emmiter);
+ 
++#define MAXBRAINTARGETS 32
++extern mobj_t* braintargets[MAXBRAINTARGETS];
++extern int numbraintargets;
++extern int braintargeton;
++extern int brainspitphase;
++void P_ResetBrainState (void);
++
+ 
+ //
+ // P_MAPUTL
+--- a/p_plats.c
++++ b/p_plats.c
+@@ -25,6 +25,8 @@
+ rcsid[] = "$Id: p_plats.c,v 1.5 1997/02/03 22:45:12 b1 Exp $";
+ 
+ 
++#include <string.h>
++
+ #include "i_system.h"
+ #include "z_zone.h"
+ #include "m_random.h"
+@@ -171,6 +173,7 @@
+ 	// Find lowest & highest floors around sector
+ 	rtn = 1;
+ 	plat = Z_Malloc( sizeof(*plat), PU_LEVSPEC, 0);
++	memset (plat, 0, sizeof(*plat));
+ 	P_AddThinker(&plat->thinker);
+ 		
+ 	plat->type = type;
+--- a/p_setup.c
++++ b/p_setup.c
+@@ -623,6 +623,7 @@
+ 
+     // UNUSED W_Profile ();
+     P_InitThinkers ();
++    P_ResetBrainState ();
+ 
+     // if working with a devlopment map, reload it
+     W_Reload ();			
+--- a/p_spec.c
++++ b/p_spec.c
+@@ -29,6 +29,7 @@
+ rcsid[] = "$Id: p_spec.c,v 1.6 1997/02/03 22:45:12 b1 Exp $";
+ 
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #include "doomdef.h"
+ #include "doomstat.h"
+@@ -1191,6 +1192,7 @@
+ 	    
+ 	    //	Spawn rising slime
+ 	    floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
++	    memset (floor, 0, sizeof(*floor));
+ 	    P_AddThinker (&floor->thinker);
+ 	    s2->specialdata = floor;
+ 	    floor->thinker.function.acp1 = (actionf_p1) T_MoveFloor;
+@@ -1205,6 +1207,7 @@
+ 	    
+ 	    //	Spawn lowering donut-hole
+ 	    floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
++	    memset (floor, 0, sizeof(*floor));
+ 	    P_AddThinker (&floor->thinker);
+ 	    s1->specialdata = floor;
+ 	    floor->thinker.function.acp1 = (actionf_p1) T_MoveFloor;
+--- a/p_user.c
++++ b/p_user.c
+@@ -48,9 +48,6 @@
+ // 16 pixels of bob
+ #define MAXBOB	0x100000	
+ 
+-boolean		onground;
+-
+-
+ //
+ // P_Thrust
+ // Moves the given origin along a given angle.
+@@ -78,6 +75,9 @@
+ {
+     int		angle;
+     fixed_t	bob;
++    boolean	onGround;
++
++    onGround = (player->mo->z <= player->mo->floorz);
+     
+     // Regular movement bobbing
+     // (needs to be calculated for gun swing
+@@ -94,7 +94,7 @@
+     if (player->bob>MAXBOB)
+ 	player->bob = MAXBOB;
+ 
+-    if ((player->cheats & CF_NOMOMENTUM) || !onground)
++    if ((player->cheats & CF_NOMOMENTUM) || !onGround)
+     {
+ 	player->viewz = player->mo->z + VIEWHEIGHT;
+ 
+@@ -148,6 +148,7 @@
+ void P_MovePlayer (player_t* player)
+ {
+     ticcmd_t*		cmd;
++    boolean		onGround;
+ 	
+     cmd = &player->cmd;
+ 	
+@@ -155,12 +156,12 @@
+ 
+     // Do not let the player control movement
+     //  if not onground.
+-    onground = (player->mo->z <= player->mo->floorz);
+-	
+-    if (cmd->forwardmove && onground)
++    onGround = (player->mo->z <= player->mo->floorz);
++
++    if (cmd->forwardmove && onGround)
+ 	P_Thrust (player, player->mo->angle, cmd->forwardmove*2048);
+     
+-    if (cmd->sidemove && onground)
++    if (cmd->sidemove && onGround)
+ 	P_Thrust (player, player->mo->angle-ANG90, cmd->sidemove*2048);
+ 
+     if ( (cmd->forwardmove || cmd->sidemove) 
+@@ -194,7 +195,6 @@
+ 	player->viewheight = 6*FRACUNIT;
+ 
+     player->deltaviewheight = 0;
+-    onground = (player->mo->z <= player->mo->floorz);
+     P_CalcHeight (player);
+ 	
+     if (player->attacker && player->attacker != player->mo)
+--- a/w_wad.c
++++ b/w_wad.c
+@@ -62,7 +62,7 @@
+ 
+ #define strcmpi	strcasecmp
+ 
+-void strupr (char* s)
++static void W_Uppercase (char* s)
+ {
+     while (*s) { *s = toupper(*s); s++; }
+ }
+@@ -396,7 +396,7 @@
+     name8.s[8] = 0;
+ 
+     // case insensitive
+-    strupr (name8.s);		
++    W_Uppercase (name8.s);		
+ 
+     v1 = name8.x[0];
+     v2 = name8.x[1];

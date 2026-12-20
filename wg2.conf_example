@@ -1,0 +1,9 @@
+[Interface]
+PrivateKey = <YOUR_PRIVATE_KEY>
+Address = <IP-ADDRESS_OF_THIS_CLIENT>/32
+DNS = 8.8.8.8
+
+[Peer]
+PublicKey = <YOUR_PUBLIC_KEY>
+AllowedIPs = 0.0.0.0/0
+Endpoint = <YOUR_PUBLIC_SERVER_IP>:<PORT_OF_YOUR_WIREGUARD_SERVICE>

@@ -1,0 +1,38 @@
+WiPhone Lab - WireGuard integration
+=================================
+
+The WiPhone firmware now contains a Wireguard menu under Tools, directly below
+System Benchmark.
+
+Additional Arduino library required:
+WireGuard-ESP32, version 0.1.5
+https://github.com/ciniml/WireGuard-ESP32-Arduino
+
+Install it in Arduino IDE via:
+Sketch -> Include Library -> Add .ZIP Library
+
+The WiPhone project itself remains pinned to Arduino-ESP32 1.0.5 as described
+in README.md.
+
+Usage:
+1. Put WireGuard .conf files on the root directory of the SD card.
+2. Open Tools -> Wireguard.
+3. Select a .conf file.
+4. Press CONNECT or DISCONNECT.
+
+The configuration parser uses:
+[Interface]
+PrivateKey
+Address
+
+[Peer]
+PublicKey
+Endpoint
+
+The example Endpoint port 88888 is only a placeholder; a real WireGuard
+configuration must contain a valid UDP port from 1 to 65535.
+
+The current WireGuard-ESP32 Arduino wrapper used here does not expose DNS or
+PresharedKey configuration through its public begin() API, so DNS is left to
+the existing WiPhone network configuration and PresharedKey is not supported
+by this first integration.

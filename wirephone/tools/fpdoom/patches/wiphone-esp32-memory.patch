@@ -1,0 +1,312 @@
+diff --git a/d_event.h b/d_event.h
+index feb5783..79c0dbf 100644
+--- a/d_event.h
++++ b/d_event.h
+@@ -105,7 +105,11 @@ typedef enum
+ //
+ // GLOBAL VARIABLES
+ //
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define MAXEVENTS		1
++#else
+ #define MAXEVENTS		64
++#endif
+ 
+ extern  event_t		events[MAXEVENTS];
+ extern  int             eventhead;
+diff --git a/info.c b/info.c
+index 8845fa8..eedcba9 100644
+--- a/info.c
++++ b/info.c
+@@ -37,6 +37,13 @@ rcsid[] = "$Id: info.c,v 1.3 1997/01/26 07:45:00 b1 Exp $";
+ 
+ #include "p_mobj.h"
+ 
++#ifdef WIPHONE_ESP32_TARGET
++#include <string.h>
++
++#include "esp_heap_caps.h"
++#include "soc/soc_memory_layout.h"
++#endif
++
+ char *sprnames[NUMSPRITES+1] = {
+     "TROO","SHTG","PUNG","PISG","PISF","SHTF","SHT2","CHGG","CHGF","MISG",
+     "MISF","SAWG","PLSG","PLSF","BFGG","BFGF","BLUD","PUFF","BAL1","BAL2",
+@@ -133,7 +140,11 @@ void A_SpawnFly();
+ void A_BrainExplode();
+ 
+ 
++#ifdef WIPHONE_ESP32_TARGET
++static const state_t states_template[NUMSTATES] = {
++#else
+ state_t	states[NUMSTATES] = {
++#endif
+     {SPR_TROO,0,-1,{NULL},S_NULL,0,0},	// S_NULL
+     {SPR_SHTG,4,0,{A_Light0},S_NULL,0,0},	// S_LIGHTDONE
+     {SPR_PUNG,0,1,{A_WeaponReady},S_PUNCH,0,0},	// S_PUNCH
+@@ -1103,8 +1114,12 @@ state_t	states[NUMSTATES] = {
+     {SPR_TLP2,32771,4,{NULL},S_TECH2LAMP,0,0}	// S_TECH2LAMP4
+ };
+ 
+-
++#ifdef WIPHONE_ESP32_TARGET
++state_t *states;
++static const mobjinfo_t mobjinfo_template[NUMMOBJTYPES] = {
++#else
+ mobjinfo_t mobjinfo[NUMMOBJTYPES] = {
++#endif
+ 
+     {		// MT_PLAYER
+ 	-1,		// doomednum
+@@ -4669,3 +4684,32 @@ mobjinfo_t mobjinfo[NUMMOBJTYPES] = {
+     }
+ };
+ 
++#ifdef WIPHONE_ESP32_TARGET
++mobjinfo_t *mobjinfo;
++
++int D_BenchmarkInitStateTables(void)
++{
++    size_t states_size = sizeof(states_template);
++    size_t mobjinfo_size = sizeof(mobjinfo_template);
++
++    states = (state_t *)heap_caps_malloc(
++        states_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    mobjinfo = (mobjinfo_t *)heap_caps_malloc(
++        mobjinfo_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    if (!states || !mobjinfo ||
++        !esp_ptr_external_ram(states) || !esp_ptr_external_ram(mobjinfo))
++    {
++        if (states)
++            heap_caps_free(states);
++        if (mobjinfo)
++            heap_caps_free(mobjinfo);
++        states = NULL;
++        mobjinfo = NULL;
++        return false;
++    }
++
++    memcpy(states, states_template, states_size);
++    memcpy(mobjinfo, mobjinfo_template, mobjinfo_size);
++    return true;
++}
++#endif
+diff --git a/info.h b/info.h
+index 00da20b..8445834 100644
+--- a/info.h
++++ b/info.h
+@@ -1155,7 +1155,11 @@ typedef struct
+   long			misc1, misc2;
+ } state_t;
+ 
++#ifdef WIPHONE_ESP32_TARGET
++extern state_t	*states;
++#else
+ extern state_t	states[NUMSTATES];
++#endif
+ extern char *sprnames[NUMSPRITES+1];
+ 
+ 
+@@ -1330,7 +1334,12 @@ typedef struct
+ 
+ } mobjinfo_t;
+ 
++#ifdef WIPHONE_ESP32_TARGET
++extern mobjinfo_t *mobjinfo;
++int D_BenchmarkInitStateTables(void);
++#else
+ extern mobjinfo_t mobjinfo[NUMMOBJTYPES];
++#endif
+ 
+ #endif
+ //-----------------------------------------------------------------------------
+diff --git a/p_setup.c b/p_setup.c
+index 24e6b9a..3b4b95c 100644
+--- a/p_setup.c
++++ b/p_setup.c
+@@ -708,7 +708,9 @@ void P_Init (void)
+ {
+     P_InitSwitchList ();
+     P_InitPicAnims ();
++#ifndef WIPHONE_HEADLESS_BENCHMARK
+     R_InitSprites (sprnames);
++#endif
+ }
+ 
+ 
+diff --git a/r_defs.h b/r_defs.h
+index 645e9db..3b0988c 100644
+--- a/r_defs.h
++++ b/r_defs.h
+@@ -52,7 +52,11 @@
+ #define SIL_TOP			2
+ #define SIL_BOTH		3
+ 
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define MAXDRAWSEGS		1
++#else
+ #define MAXDRAWSEGS		256
++#endif
+ 
+ 
+ 
+diff --git a/r_draw.c b/r_draw.c
+index fee5a9a..ad106be 100644
+--- a/r_draw.c
++++ b/r_draw.c
+@@ -44,8 +44,13 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
+ 
+ 
+ // ?
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define MAXWIDTH			1
++#define MAXHEIGHT			1
++#else
+ #define MAXWIDTH			1120
+ #define MAXHEIGHT			832
++#endif
+ 
+ // status bar height at bottom of screen
+ #define SBARHEIGHT		32
+@@ -69,8 +74,8 @@ int		viewwindowy;
+ #ifdef USE_ASM
+ byte*		firstpix;
+ #endif
+-byte*		ylookup[MAXHEIGHT]; 
+-int		columnofs[MAXWIDTH]; 
++static byte*		ylookup[MAXHEIGHT];
++static int		columnofs[MAXWIDTH];
+ 
+ // Color tables for different players,
+ //  translate a limited part to another
+diff --git a/r_main.h b/r_main.h
+index dff69d8..cc6549e 100644
+--- a/r_main.h
++++ b/r_main.h
+@@ -66,12 +66,20 @@ extern int		loopcount;
+ 
+ // Lighting constants.
+ // Now why not 32 levels here?
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define LIGHTLEVELS	         1
++#else
+ #define LIGHTLEVELS	        16
++#endif
+ #define LIGHTSEGSHIFT	         4
+ 
+ #define MAXLIGHTSCALE		48
+ #define LIGHTSCALESHIFT		12
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define MAXLIGHTZ	         1
++#else
+ #define MAXLIGHTZ	       128
++#endif
+ #define LIGHTZSHIFT		20
+ 
+ extern lighttable_t*	scalelight[LIGHTLEVELS][MAXLIGHTSCALE];
+diff --git a/r_plane.c b/r_plane.c
+index 2afe97d..160150b 100644
+--- a/r_plane.c
++++ b/r_plane.c
+@@ -56,7 +56,11 @@ visplane_t*		floorplane;
+ visplane_t*		ceilingplane;
+ 
+ // ?
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#define MAXOPENINGS	1
++#else
+ #define MAXOPENINGS	SCREENWIDTH*64
++#endif
+ short			openings[MAXOPENINGS];
+ short*			lastopening;
+ 
+@@ -73,8 +77,8 @@ short			ceilingclip[SCREENWIDTH];
+ // spanstart holds the start of a plane span
+ // initialized to 0 at start
+ //
+-int			spanstart[SCREENHEIGHTMAX];
+-int			spanstop[SCREENHEIGHTMAX];
++static int		spanstart[SCREENHEIGHTMAX];
++static int		spanstop[SCREENHEIGHTMAX];
+ 
+ //
+ // texture mapping
+@@ -82,8 +86,16 @@ int			spanstop[SCREENHEIGHTMAX];
+ lighttable_t**		planezlight;
+ fixed_t			planeheight;
+ 
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++fixed_t			yslope[1];
++#else
+ fixed_t			yslope[SCREENHEIGHTMAX];
++#endif
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++fixed_t			distscale[1];
++#else
+ fixed_t			distscale[SCREENWIDTH];
++#endif
+ fixed_t			basexscale;
+ fixed_t			baseyscale;
+ 
+diff --git a/r_plane.h b/r_plane.h
+index d090895..63a9c7e 100644
+--- a/r_plane.h
++++ b/r_plane.h
+@@ -43,8 +43,16 @@ extern planefunction_t	ceilingfunc_t;
+ extern short		floorclip[SCREENWIDTH];
+ extern short		ceilingclip[SCREENWIDTH];
+ 
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++extern fixed_t		yslope[1];
++#else
+ extern fixed_t		yslope[SCREENHEIGHTMAX];
++#endif
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++extern fixed_t		distscale[1];
++#else
+ extern fixed_t		distscale[SCREENWIDTH];
++#endif
+ 
+ void R_InitPlanes (void);
+ void R_ClearPlanes (void);
+diff --git a/r_things.c b/r_things.c
+index 877f348..a646f76 100644
+--- a/r_things.c
++++ b/r_things.c
+@@ -91,9 +91,9 @@ short		screenheightarray[SCREENWIDTH];
+ spritedef_t*	sprites;
+ int		numsprites;
+ 
+-spriteframe_t	sprtemp[29];
+-int		maxframe;
+-char*		spritename;
++static spriteframe_t	sprtemp[29];
++static int		maxframe;
++static char*		spritename;
+ 
+ 
+ 
+diff --git a/sounds.c b/sounds.c
+index 0fea8a2..ead0a3e 100644
+--- a/sounds.c
++++ b/sounds.c
+@@ -34,6 +34,10 @@ rcsid[] = "$Id: sounds.c,v 1.3 1997/01/29 22:40:44 b1 Exp $";
+ // Information about all the music
+ //
+ 
++#if defined(EMBEDDED) || defined(WIPHONE_HEADLESS_BENCHMARK)
++musicinfo_t S_music[1];
++sfxinfo_t S_sfx[1];
++#else
+ musicinfo_t S_music[] =
+ {
+     { 0 },
+@@ -223,6 +227,7 @@ sfxinfo_t S_sfx[] =
+   { "skeact", false, 70, 0, -1, -1, 0 },
+   { "skesit", false, 70, 0, -1, -1, 0 },
+   { "skeatk", false, 70, 0, -1, -1, 0 },
+-  { "radio", false, 60, 0, -1, -1, 0 } 
++  { "radio", false, 60, 0, -1, -1, 0 }
+ };
++#endif
+ 

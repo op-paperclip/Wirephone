@@ -1,0 +1,320 @@
+--- a/z_zone.h
++++ b/z_zone.h
+@@ -87,6 +87,12 @@
+ void *(Z_Realloc)(void *p, size_t n, int tag, void **user DA(const char *, int));
+ char *(Z_Strdup)(const char *s, int tag, void **user DA(const char *, int));
+ 
++#ifdef WIPHONE_ESP32_TARGET
++unsigned Z_TargetAllocationCount(void);
++size_t Z_TargetAllocationBytes(void);
++int Z_TargetAllInPsram(void);
++#endif
++
+ #ifdef INSTRUMENTED
+ /* cph - save space if not debugging, don't require file
+  * and line to memory calls */
+--- a/z_zone.c
++++ b/z_zone.c
+@@ -53,6 +53,11 @@
+ #include "lprintf.h"
+ #include "z_zone.h"
+ 
++#ifdef WIPHONE_ESP32_TARGET
++#include "esp_heap_caps.h"
++#include "soc/soc_memory_layout.h"
++#endif
++
+ #define CHUNK_SIZE 4        // Minimum chunk size at which blocks are allocated
+ #define ZONEID  0x931d4a11  // signature for block header
+ 
+@@ -78,6 +83,57 @@
+ static const size_t HEADER_SIZE = (sizeof(memblock_t)+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);
+ 
+ static memblock_t *blockbytag[PU_MAX];
++
++#ifdef WIPHONE_ESP32_TARGET
++static unsigned target_allocation_count;
++static size_t target_allocation_bytes;
++
++static void *Z_TargetRawMalloc(size_t size)
++{
++  void *memory = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++  if (memory && !esp_ptr_external_ram(memory))
++  {
++    heap_caps_free(memory);
++    memory = NULL;
++  }
++  return memory;
++}
++
++static void Z_TargetRawFree(void *memory)
++{
++  heap_caps_free(memory);
++}
++
++unsigned Z_TargetAllocationCount(void)
++{
++  return target_allocation_count;
++}
++
++size_t Z_TargetAllocationBytes(void)
++{
++  return target_allocation_bytes;
++}
++
++int Z_TargetAllInPsram(void)
++{
++  int tag;
++  for (tag = PU_FREE + 1; tag < PU_MAX; ++tag)
++  {
++    memblock_t *first = blockbytag[tag];
++    memblock_t *block = first;
++    if (!block)
++      continue;
++    do
++    {
++      if (!esp_ptr_external_ram(block))
++        return 0;
++      block = block->next;
++    }
++    while (block != first);
++  }
++  return 1;
++}
++#endif
+ 
+ #ifdef INSTRUMENTED
+ 
+@@ -202,7 +258,13 @@
+ 
+   size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  // round to chunk size
+ 
+-  while (!(block = (malloc)(size + HEADER_SIZE))) {
++  while (!(block =
++#ifdef WIPHONE_ESP32_TARGET
++      Z_TargetRawMalloc(size + HEADER_SIZE)
++#else
++      (malloc)(size + HEADER_SIZE)
++#endif
++      )) {
+     if (!blockbytag[PU_CACHE])
+       I_Error ("Z_Malloc: Failure trying to allocate %lu bytes"
+ #ifdef INSTRUMENTED
+@@ -216,6 +278,11 @@
+     // RG: Don't nuke the whole cache at once!
+     (Z_FreeTags)(PU_CACHE, PU_CACHE, 2);
+   }
++
++#ifdef WIPHONE_ESP32_TARGET
++  ++target_allocation_count;
++  target_allocation_bytes += size + HEADER_SIZE;
++#endif
+ 
+   if (!blockbytag[tag])
+   {
+@@ -304,7 +371,13 @@
+   memset(block, gametic & 0xff, block->size + HEADER_SIZE);
+ #endif
+ 
++#ifdef WIPHONE_ESP32_TARGET
++  --target_allocation_count;
++  target_allocation_bytes -= block->size + HEADER_SIZE;
++  Z_TargetRawFree(block);
++#else
+   (free)(block);
++#endif
+ 
+ #ifdef INSTRUMENTED
+       Z_DrawStats();           // print memory allocation stats
+--- a/info.h
++++ b/info.h
+@@ -1496,6 +1496,11 @@
+ } mobjinfo_t;
+ 
+ /* See p_mobj_h for addition more technical info */
++#ifdef WIPHONE_ESP32_TARGET
++extern mobjinfo_t *mobjinfo;
++extern const mobjinfo_t romobjinfo[NUMMOBJTYPES];
++#else
+ extern mobjinfo_t mobjinfo[NUMMOBJTYPES];
+-
+ #endif
++
++#endif
+--- a/info.c
++++ b/info.c
+@@ -1253,7 +1253,11 @@
+ //
+ // This goes on for the next 3000+ lines...
+ 
++#ifdef WIPHONE_ESP32_TARGET
++const mobjinfo_t romobjinfo[NUMMOBJTYPES] = {
++#else
+ mobjinfo_t mobjinfo[NUMMOBJTYPES] = {
++#endif
+   {   // MT_PLAYER
+     -1,   // doomednum
+     S_PLAY,   // spawnstate
+@@ -4898,3 +4902,6 @@
+   },
+ #endif
+ };
++#ifdef WIPHONE_ESP32_TARGET
++mobjinfo_t *mobjinfo;
++#endif
+--- a/d_main.c
++++ b/d_main.c
+@@ -605,14 +605,21 @@
+     int ud=0,rg=0,sw=0,cm=0,sc=0;
+     wadinfo_t header = {0};
+     FILE *fp = NULL;
++    long file_size = -1;
+ 
+     if (!iwad)
+       I_Error("CheckIWAD: Can't open NULL IWAD");
+ 
+     if (iwad->data)
+       memcpy(&header, iwad->data, sizeof(header));
+-    else if ((fp = fopen(iwad->name, "rb")))
+-      fread(&header, sizeof(header), 1, fp);
++    else if ((fp = fopen(iwad->name, "rb")) &&
++             fseek(fp, 0, SEEK_END) == 0 &&
++             (file_size = ftell(fp)) >= (long)sizeof(header) &&
++             fseek(fp, 0, SEEK_SET) == 0 &&
++             fread(&header, 1, sizeof(header), fp) == sizeof(header))
++      iwad->size = (size_t)file_size;
++    else if (fp)
++      I_Error("CheckIWAD: Short read from IWAD: %s", iwad->name);
+     else
+       I_Error("CheckIWAD: Can't open IWAD: %s", iwad->name);
+ 
+@@ -625,15 +632,21 @@
+       // read IWAD directory
+       header.numlumps = LONG(header.numlumps);
+       header.infotableofs = LONG(header.infotableofs);
++      if (header.numlumps < 0 || header.infotableofs < 0 ||
++          (size_t)header.infotableofs > iwad->size ||
++          (size_t)header.numlumps >
++            (iwad->size - (size_t)header.infotableofs) / sizeof(filelump_t))
++        I_Error("CheckIWAD: Invalid IWAD directory: %s", iwad->name);
+       length = header.numlumps;
+       fileinfo = calloc(sizeof(filelump_t), length);
+ 
+       if (iwad->data)
+         memcpy(fileinfo, iwad->data + header.infotableofs, sizeof(filelump_t) * length);
+-      else if (fseek(fp, header.infotableofs, SEEK_SET) == 0)
+-        fread(fileinfo, sizeof(filelump_t), length, fp);
++      else if (fseek(fp, header.infotableofs, SEEK_SET) == 0 &&
++               fread(fileinfo, sizeof(filelump_t), length, fp) == length)
++        ;
+       else
+-        I_Error("CheckIWAD: Can't read IWAD: %s", iwad->name);
++        I_Error("CheckIWAD: Short IWAD directory: %s", iwad->name);
+ 
+       // scan directory for levelname lumps
+       while (length--)
+@@ -723,7 +736,12 @@
+   L_SetupConsoleMasks();
+   setbuf(stdout,NULL);
+ 
+-	states = memcpy(malloc(sizeof(rostates)), rostates, sizeof(rostates));
++  states = memcpy(malloc(sizeof(rostates)), rostates, sizeof(rostates));
++#ifdef WIPHONE_ESP32_TARGET
++  mobjinfo = memcpy(malloc(sizeof(romobjinfo)), romobjinfo, sizeof(romobjinfo));
++  if (!Z_TargetAllInPsram())
++    I_Error("D_DoomMainSetup: mutable state tables are not in PSRAM");
++#endif
+   modifiedgame = false;
+   numwadfiles = 0;
+ 
+--- a/w_wad.c
++++ b/w_wad.c
+@@ -37,6 +37,7 @@
+ #include "config.h"
+ #endif
+ 
++#include <limits.h>
+ #include "doomstat.h"
+ #include "d_net.h"
+ #include "doomtype.h"
+@@ -393,23 +394,42 @@
+ //
+ int W_Read(void *dest, size_t size, size_t offset, wadfile_info_t *wad)
+ {
+-  if (offset >= wad->size)
+-  {
+-    lprintf(LO_WARN, "W_Read: offset %d > %d\n", offset, wad->size);
+-  }
+-  else if (wad->data)
++  if (!wad || (size && !dest) || offset > wad->size || size > wad->size - offset ||
++      size > INT_MAX)
++    I_Error("W_Read: invalid range offset=%lu size=%lu",
++            (unsigned long)offset, (unsigned long)size);
++  if (!size)
++    return 0;
++  if (wad->data)
+   {
+     memcpy(dest, wad->data + offset, size);
+-    return size;
+-  }
+-  else if (wad->handle)
+-  {
+-    fseek(wad->handle, offset, SEEK_SET);
+-    fread(dest, size, 1, wad->handle);
+-    return size;
+-  }
+-  return -1;
+-}
++    return (int)size;
++  }
++  if (wad->handle)
++  {
++    if (offset > LONG_MAX || fseek(wad->handle, (long)offset, SEEK_SET) != 0)
++      I_Error("W_Read: seek failed at offset=%lu", (unsigned long)offset);
++    if (fread(dest, 1, size, wad->handle) != size)
++      I_Error("W_Read: short read at offset=%lu size=%lu",
++              (unsigned long)offset, (unsigned long)size);
++    return (int)size;
++  }
++  I_Error("W_Read: WAD has no data source");
++  return -1; /* I_Error does not return on supported platforms. */
++}
++
++#ifdef WIPHONE_ESP32_TARGET
++void W_TargetCloseFiles(void)
++{
++  size_t i;
++  for (i = 0; i < numwadfiles; ++i)
++    if (wadfiles[i].handle)
++    {
++      fclose(wadfiles[i].handle);
++      wadfiles[i].handle = NULL;
++    }
++}
++#endif
+ 
+ //
+ // W_LumpLength
+--- a/lprintf.c
++++ b/lprintf.c
+@@ -79,11 +79,19 @@
+  * killough 3/20/98: add const
+  */
+ 
++#ifdef WIPHONE_ESP32_TARGET
++extern void I_TargetFatal(const char *message) __attribute__((noreturn));
++#endif
++
+ void I_Error(const char *error, ...)
+ {
+   va_list arg;
+   va_start(arg, error);
+-#ifdef RETRO_GO
++#ifdef WIPHONE_ESP32_TARGET
++  char buffer[192];
++  vsnprintf(buffer, sizeof(buffer), error, arg);
++  I_TargetFatal(buffer);
++#elif defined(RETRO_GO)
+   char buffer[256];
+   vsnprintf(buffer, sizeof(buffer), error, arg);
+   RG_PANIC(buffer);

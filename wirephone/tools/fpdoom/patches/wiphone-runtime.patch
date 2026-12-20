@@ -1,0 +1,430 @@
+--- a/d_main.c
++++ b/d_main.c
+@@ -62,6 +62,7 @@
+ #include "i_video.h"
+ 
+ #include "g_game.h"
++#include "d_bench.h"
+ 
+ #include "hu_stuff.h"
+ #include "wi_stuff.h"
+@@ -390,6 +391,13 @@
+ 		D_DoAdvanceDemo ();
+ 	    M_Ticker ();
+ 	    G_Ticker ();
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	    if (D_BenchmarkDone ())
++	    {
++		D_BenchmarkFinish (gametic);
++		return;
++	    }
++#endif
+ 	    gametic++;
+ 	    maketic++;
+ 	}
+@@ -398,6 +406,7 @@
+ 	    TryRunTics (); // will run at least one tic
+ 	}
+ 		
++#ifndef WIPHONE_HEADLESS_BENCHMARK
+ 	S_UpdateSounds (players[consoleplayer].mo);// move positional sounds
+ 
+ 	// Update display, next frame, with current state.
+@@ -406,11 +415,12 @@
+ #ifndef SNDSERV
+ 	// Sound mixing for the buffer is snychronous.
+ 	I_UpdateSound();
+-#endif	
++#endif
+ 	// Synchronous sound output is explicitly called.
+ #ifndef SNDINTR
+ 	// Update sound output.
+ 	I_SubmitSound();
++#endif
+ #endif
+     }
+ }
+@@ -579,6 +589,21 @@
+ 
+ #if 1
+     int i; FILE* file;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++#ifndef WIPHONE_WAD_PATH
++#ifdef WIPHONE_ESP32_TARGET
++#define WIPHONE_WAD_PATH "/wad/doom1.wad"
++#else
++#define WIPHONE_WAD_PATH "doom1.wad"
++#endif
++#endif
++    static const struct {
++	const char *name, *title;
++	int gamemode, language;
++    } list[] = {
++	{ WIPHONE_WAD_PATH, "DOOM Shareware Startup", shareware, english },
++	{ NULL } };
++#else
+     static const struct {
+ 	const char *name, *title;
+ 	int gamemode, language;
+@@ -591,6 +616,7 @@
+ 	{ "doom.wad", "DOOM Registered Startup", registered, english },
+ 	{ "doom1.wad", "DOOM Shareware Startup", shareware, english },
+ 	{ NULL } };
++#endif
+ 
+     for (i = 0; list[i].name; i++) {
+ 	const char *fn = list[i].name;
+@@ -1162,6 +1188,7 @@
+     ST_Init ();
+ 
+     // check for a driver that wants intermission stats
++#ifndef WIPHONE_HEADLESS_BENCHMARK
+ #if 1
+     if (0)
+ #else
+@@ -1170,11 +1197,12 @@
+ #endif
+     {
+ 	// for statistics driver
+-	extern  void*	statcopy;                            
++	extern  void*	statcopy;
+ 
+ 	statcopy = (void*)atoi(myargv[p+1]);
+ 	printf ("External statistics registered.\n");
+     }
++#endif
+     
+     // start the apropriate game based on parms
+     p = M_CheckParm ("-record");
+@@ -1197,7 +1225,10 @@
+     if (p && p < myargc-1)
+     {
+ 	G_TimeDemo (myargv[p+1]);
+-	D_DoomLoop ();  // never returns
++	D_DoomLoop ();
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	return;
++#endif
+     }
+ 	
+     p = M_CheckParm ("-loadgame");
+--- a/g_game.c
++++ b/g_game.c
+@@ -70,6 +70,7 @@
+ 
+ 
+ #include "g_game.h"
++#include "d_bench.h"
+ 
+ 
+ #define SAVEGAMESIZE	0x2c000
+@@ -77,9 +78,16 @@
+ 
+ 
+ 
+-boolean	G_CheckDemoStatus (void); 
+-void	G_ReadDemoTiccmd (ticcmd_t* cmd); 
+-void	G_WriteDemoTiccmd (ticcmd_t* cmd); 
++typedef enum
++{
++    demo_cmd,
++    demo_marker,
++    demo_malformed
++} demo_read_result_t;
++
++boolean G_CheckDemoStatus (void);
++demo_read_result_t G_ReadDemoTiccmd (ticcmd_t* cmd);
++void G_WriteDemoTiccmd (ticcmd_t* cmd); 
+ void	G_PlayerReborn (int player); 
+ void	G_InitNew (skill_t skill, int episode, int map); 
+  
+@@ -608,8 +616,11 @@
+ void G_Ticker (void) 
+ { 
+     int		i;
+-    int		buf; 
++    int		buf;
+     ticcmd_t*	cmd;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    boolean	first_demo_command = true;
++#endif
+     
+     // do player reborns if needed
+     for (i=0 ; i<MAXPLAYERS ; i++) 
+@@ -653,7 +664,12 @@
+ 	    break; 
+ 	} 
+     }
+-    
++
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    if (D_BenchmarkDone ())
++	return;
++#endif
++
+     // get commands, check consistancy,
+     // and build new consistancy check
+     buf = (gametic/ticdup)%BACKUPTICS; 
+@@ -666,8 +682,37 @@
+  
+ 	    memcpy (cmd, &netcmds[i][buf], sizeof(ticcmd_t)); 
+  
+-	    if (demoplayback) 
+-		G_ReadDemoTiccmd (cmd); 
++	    if (demoplayback)
++	    {
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++		demo_read_result_t result;
++		uint64_t boundary_us = first_demo_command ? I_BenchmarkNowUS () : 0;
++
++		result = G_ReadDemoTiccmd (cmd);
++		if (result == demo_marker)
++		{
++		    if (!first_demo_command)
++			D_BenchmarkAbortAt (I_BenchmarkNowUS (), "MARKER_MID_TIC");
++		    else
++			D_BenchmarkMarkerAt (boundary_us, gametic);
++		    return;
++		}
++		if (result != demo_cmd)
++		{
++		    D_BenchmarkAbortAt (first_demo_command ? boundary_us : I_BenchmarkNowUS (),
++					"DEMO_STREAM");
++		    return;
++		}
++		if (first_demo_command)
++		{
++		    if (!D_BenchmarkCommandAt (boundary_us, gametic))
++			return;
++		    first_demo_command = false;
++		}
++#else
++		G_ReadDemoTiccmd (cmd);
++#endif
++	    }
+ 	    if (demorecording) 
+ 		G_WriteDemoTiccmd (cmd);
+ 	    
+@@ -696,7 +741,15 @@
+ 	    } 
+ 	}
+     }
+-    
++
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    if (demoplayback && first_demo_command)
++    {
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "NO_DEMO_PLAYER");
++	return;
++    }
++#endif
++
+     // check for special buttons
+     for (i=0 ; i<MAXPLAYERS ; i++)
+     {
+@@ -1490,18 +1543,42 @@
+ #define DEMOMARKER		0x80
+ 
+ 
+-void G_ReadDemoTiccmd (ticcmd_t* cmd) 
+-{ 
+-    if (*demo_p == DEMOMARKER) 
+-    {
+-	// end of demo data stream 
+-	G_CheckDemoStatus (); 
+-	return; 
+-    } 
+-    cmd->forwardmove = ((signed char)*demo_p++); 
+-    cmd->sidemove = ((signed char)*demo_p++); 
+-    cmd->angleturn = ((unsigned char)*demo_p++)<<8; 
+-    cmd->buttons = (unsigned char)*demo_p++; 
++demo_read_result_t G_ReadDemoTiccmd (ticcmd_t* cmd)
++{
++    if (demo_p >= demoend)
++    {
++#ifndef WIPHONE_HEADLESS_BENCHMARK
++	I_Error ("Malformed demo stream");
++#endif
++	return demo_malformed;
++    }
++    if (*demo_p == DEMOMARKER)
++    {
++	if (demo_p + 1 != demoend)
++	{
++#ifndef WIPHONE_HEADLESS_BENCHMARK
++	    I_Error ("Malformed demo marker");
++#endif
++	    return demo_malformed;
++	}
++#ifndef WIPHONE_HEADLESS_BENCHMARK
++	G_CheckDemoStatus ();
++#endif
++	return demo_marker;
++    }
++    if (demoend - demo_p < 4)
++    {
++#ifndef WIPHONE_HEADLESS_BENCHMARK
++	I_Error ("Truncated demo command");
++#endif
++	return demo_malformed;
++    }
++
++    cmd->forwardmove = ((signed char)*demo_p++);
++    cmd->sidemove = ((signed char)*demo_p++);
++    cmd->angleturn = ((unsigned char)*demo_p++)<<8;
++    cmd->buttons = (unsigned char)*demo_p++;
++    return demo_cmd;
+ } 
+ 
+ 
+@@ -1583,17 +1660,34 @@
+  
+ void G_DoPlayDemo (void) 
+ { 
+-    skill_t skill; 
+-    int             i, episode, map; 
+-	 
+-    gameaction = ga_nothing; 
+-    demobuffer = demo_p = W_CacheLumpName (defdemoname, PU_STATIC); 
++    skill_t skill;
++    int             i, episode, map;
++    int             lump, length;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    int             active_players = 0;
++#endif
++
++    gameaction = ga_nothing;
++    lump = W_GetNumForName (defdemoname);
++    length = W_LumpLength (lump);
++    if (length < 1 + 8 + MAXPLAYERS)
++    {
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "DEMO_HEADER_SHORT");
++#endif
++	return;
++    }
++    demobuffer = demo_p = W_CacheLumpNum (lump, PU_STATIC);
++    demoend = demobuffer + length;
+     if ( *demo_p++ != gameversion)
+     {
+-      fprintf( stderr, "Demo is from a different game version!"
+-	  " (v%d.%02d)\n", demo_p[-1] / 100, demo_p[-1] % 100);
+-      gameaction = ga_nothing;
+-      return;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "DEMO_VERSION");
++#else
++	fprintf( stderr, "Demo is from a different game version!"
++	    " (v%d.%02d)\n", demo_p[-1] / 100, demo_p[-1] % 100);
++#endif
++	return;
+     }
+     
+     skill = *demo_p++; 
+@@ -1604,9 +1698,37 @@
+     fastparm = *demo_p++;
+     nomonsters = *demo_p++;
+     consoleplayer = *demo_p++;
+-	
+-    for (i=0 ; i<MAXPLAYERS ; i++) 
+-	playeringame[i] = *demo_p++; 
++
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    if (skill < sk_baby || skill > sk_nightmare ||
++	episode < 1 || episode > 4 || map < 1 || map > 32 ||
++	deathmatch > 1 || respawnparm > 1 || fastparm > 1 || nomonsters > 1 ||
++	consoleplayer < 0 || consoleplayer >= MAXPLAYERS)
++    {
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "DEMO_HEADER");
++	return;
++    }
++#endif
++
++    for (i=0 ; i<MAXPLAYERS ; i++)
++    {
++	playeringame[i] = *demo_p++;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	if (playeringame[i] != 0 && playeringame[i] != 1)
++	{
++	    D_BenchmarkAbortAt (I_BenchmarkNowUS (), "DEMO_PLAYERS");
++	    return;
++	}
++	active_players += playeringame[i] != 0;
++#endif
++    }
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    if (active_players != 1 || !playeringame[consoleplayer] || demo_p >= demoend)
++    {
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "DEMO_PLAYERS");
++	return;
++    }
++#endif
+     if (playeringame[1]) 
+     { 
+ 	netgame = true; 
+@@ -1629,8 +1751,11 @@
+ { 	 
+     nodrawers = M_CheckParm ("-nodraw"); 
+     noblit = M_CheckParm ("-noblit"); 
+-    timingdemo = true; 
+-    singletics = true; 
++    timingdemo = true;
++    singletics = true;
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    D_BenchmarkReset ();
++#endif
+ 
+     defdemoname = name; 
+     gameaction = ga_playdemo; 
+@@ -1648,14 +1773,21 @@
+ */ 
+  
+ boolean G_CheckDemoStatus (void) 
+-{ 
+-    int             endtime; 
+-	 
+-    if (timingdemo) 
+-    { 
+-	endtime = I_GetTime (); 
+-	I_Error ("timed %i gametics in %i realtics",gametic 
+-		 , endtime-starttime); 
++{
++#ifndef WIPHONE_HEADLESS_BENCHMARK
++    int             endtime;
++#endif
++
++    if (timingdemo)
++    {
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++	D_BenchmarkAbortAt (I_BenchmarkNowUS (), "UNEXPECTED_DEMO_STATUS");
++	return true;
++#else
++	endtime = I_GetTime ();
++	I_Error ("timed %i gametics in %i realtics",gametic
++		 , endtime-starttime);
++#endif
+     } 
+ 	 
+     if (demoplayback) 
+--- a/r_data.c
++++ b/r_data.c
+@@ -44,7 +44,7 @@
+ #ifdef LINUX
+ #include  <alloca.h>
+ #endif
+-#ifdef EMBEDDED
++#if defined(EMBEDDED) && !defined(WIPHONE_HEADLESS_BENCHMARK)
+ #define __stack_top 0x40000000
+ static inline void _alloca_check(void *p, size_t size) {
+     size_t avail = (intptr_t)p - ((intptr_t)__stack_top + 0x800);
+--- a/s_sound.c
++++ b/s_sound.c
+@@ -158,7 +158,7 @@
+ // Sets channels, SFX and music volume,
+ //  allocates channel buffer, sets S_sfx lookup.
+ //
+-#ifdef EMBEDDED
++#if defined(EMBEDDED) || defined(WIPHONE_HEADLESS_BENCHMARK)
+ void S_Init(int sfxVolume, int musicVolume) {}
+ void S_Start(void) {}
+ void S_StartSound(void *origin, int sfx_id) {}

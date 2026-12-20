@@ -1,0 +1,14 @@
+diff --git a/g_game.c b/g_game.c
+--- a/g_game.c
++++ b/g_game.c
+@@ -2876,5 +2876,10 @@
+     }
+
+   if (gameaction != ga_loadgame) { /* killough 12/98: support -loadgame */
++#ifdef WIPHONE_PRBOOM_BENCHMARK
++    /* Old Doom demos do not carry Boom's RNG seed. Keep benchmark input
++     * independent of the host C library's rand() implementation. */
++    rngseed = D_BENCHMARK_RNGSEED;
++#endif
+     G_InitNew(skill, episode, map);
+   }

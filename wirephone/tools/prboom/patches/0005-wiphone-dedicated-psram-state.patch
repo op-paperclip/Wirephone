@@ -1,0 +1,47 @@
+diff --git a/d_main.c b/d_main.c
+index 8729923..3e3ab99 100644
+--- a/d_main.c
++++ b/d_main.c
+@@ -638,7 +638,12 @@ static void CheckIWAD(wadfile_info_t *iwad,GameMode_t *gmode,boolean *hassec)
+             (iwad->size - (size_t)header.infotableofs) / sizeof(filelump_t))
+         I_Error("CheckIWAD: Invalid IWAD directory: %s", iwad->name);
+       length = header.numlumps;
++#ifdef WIPHONE_ESP32_TARGET
++      fileinfo = Z_Malloc(sizeof(filelump_t) * length, PU_STATIC, NULL);
++      memset(fileinfo, 0, sizeof(filelump_t) * length);
++#else
+       fileinfo = calloc(sizeof(filelump_t), length);
++#endif
+ 
+       if (iwad->data)
+         memcpy(fileinfo, iwad->data + header.infotableofs, sizeof(filelump_t) * length);
+@@ -675,7 +680,11 @@ static void CheckIWAD(wadfile_info_t *iwad,GameMode_t *gmode,boolean *hassec)
+               ++sc;
+         }
+ 
++#ifdef WIPHONE_ESP32_TARGET
++      Z_Free(fileinfo);
++#else
+       free(fileinfo);
++#endif
+     }
+     else // missing IWAD tag in header
+       I_Error("CheckIWAD: IWAD tag %s not present", iwad->name);
+@@ -736,11 +745,15 @@ static void D_DoomMainSetup(void)
+   L_SetupConsoleMasks();
+   setbuf(stdout,NULL);
+ 
+-  states = memcpy(malloc(sizeof(rostates)), rostates, sizeof(rostates));
+ #ifdef WIPHONE_ESP32_TARGET
+-  mobjinfo = memcpy(malloc(sizeof(romobjinfo)), romobjinfo, sizeof(romobjinfo));
++  states = memcpy(Z_Malloc(sizeof(rostates), PU_STATIC, NULL),
++                  rostates, sizeof(rostates));
++  mobjinfo = memcpy(Z_Malloc(sizeof(romobjinfo), PU_STATIC, NULL),
++                    romobjinfo, sizeof(romobjinfo));
+   if (!Z_TargetAllInPsram())
+     I_Error("D_DoomMainSetup: mutable state tables are not in PSRAM");
++#else
++  states = memcpy(malloc(sizeof(rostates)), rostates, sizeof(rostates));
+ #endif
+   modifiedgame = false;
+   numwadfiles = 0;

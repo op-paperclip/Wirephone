@@ -1,0 +1,47 @@
+--- a/m_random.h
++++ b/m_random.h
+@@ -130,13 +130,13 @@
+ 
+ // The random number generator's state.
+ typedef struct {
+-  unsigned long seed[NUMPRCLASS];      // Each block's random seed
++  uint32_t seed[NUMPRCLASS];           // Each block's 32-bit random seed
+   int rndindex, prndindex;             // For compatibility support
+ } rng_t;
+ 
+ extern rng_t rng;                      // The rng's state
+ 
+-extern unsigned long rngseed;          // The starting seed (not part of state)
++extern uint32_t rngseed;               // The starting seed (not part of state)
+ 
+ // As M_Random, but used by the play simulation.
+ int P_Random(pr_class_t DA(const char *, int));
+--- a/m_random.c
++++ b/m_random.c
+@@ -70,7 +70,7 @@
+ 
+ rng_t rng;     // the random number state
+ 
+-unsigned long rngseed = 1993;   // killough 3/26/98: The seed
++uint32_t rngseed = 1993;        // killough 3/26/98: The 32-bit seed
+ 
+ int (P_Random)(pr_class_t pr_class
+ #ifdef INSTRUMENTED
+@@ -95,7 +95,7 @@
+     (rng.prndindex = (rng.prndindex + 1) & 255) :
+     (rng. rndindex = (rng. rndindex + 1) & 255) ;
+ 
+-  unsigned long boom;
++  uint32_t boom;
+ 
+   // killough 3/31/98:
+   // If demo sync insurance is not requested, use
+@@ -140,7 +140,7 @@
+ void M_ClearRandom (void)
+ {
+   int i;
+-  unsigned long seed = rngseed*2+1;    // add 3/26/98: add rngseed
++  uint32_t seed = rngseed*2u+1u;       // add 3/26/98: add rngseed
+   for (i=0; i<NUMPRCLASS; i++)         // go through each pr_class and set
+     rng.seed[i] = seed *= 69069ul;     // each starting seed differently
+   rng.prndindex = rng.rndindex = 0;    // clear two compatibility indices

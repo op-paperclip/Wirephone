@@ -1,0 +1,10 @@
+{
+  "fpdoom_commit": "c1e1746cf8b3465e1a533c8012f1a2254e8d1320",
+  "fpdoom_patch_sha256": "c290f037e05eee3ef94aefd0f0cc5beba516635a9069ef498d68397d30fe21d3",
+  "id_doom_commit": "a77dfb96cb91780ca334d0d4cfd86957558007e0",
+  "id_doom_tree_sha256": "2eb85bbb2a0c3d011d18a20f9220a078eacc110abc22fda13c15ed5218611b46",
+  "wiphone_canonical_state_patch_sha256": "eb690a937bbeef52262704914f899d9c339f57249c91655b821ca3f14d393468",
+  "wiphone_esp32_memory_patch_sha256": "1eba0c5406b6e94b2beb7fb4e83f04db09d5ef5a5b35f4c6673d41241a32084a",
+  "wiphone_headless_patch_sha256": "8065e8ff176a911f57590ffae926665a0abd94ea6f36541a22d75918de70423c",
+  "wiphone_runtime_patch_sha256": "8400762a3ec0504a98511a6c857b1fbfb7127cc82fbfc5c11d0828177e4332ab"
+}

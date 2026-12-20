@@ -1,0 +1,77 @@
+--- a/d_main.c
++++ b/d_main.c
+@@ -191,6 +191,9 @@
+ 
+ void D_Display (void)
+ {
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    return;
++#else
+     static  boolean		viewactivestate = false;
+     static  boolean		menuactivestate = false;
+     static  boolean		inhelpscreensstate = false;
+@@ -347,6 +350,7 @@
+ 	M_Drawer ();                            // menu is drawn even on top of wipes
+ 	I_FinishUpdate ();                      // page flip or blit buffer
+     } while (!done);
++#endif
+ }
+ 
+ 
+--- a/r_data.c
++++ b/r_data.c
+@@ -676,10 +676,12 @@
+     printf ("\nInitTextures");
+     R_InitFlats ();
+     printf ("\nInitFlats");
+     R_InitSpriteLumps ();
+     printf ("\nInitSprites");
++#ifndef WIPHONE_HEADLESS_BENCHMARK
+     R_InitColormaps ();
+     printf ("\nInitColormaps");
++#endif
+ }
+ 
+ 
+--- a/r_main.c
++++ b/r_main.c
+@@ -788,6 +788,7 @@
+ {
+     R_InitData ();
+     printf ("\nR_InitData");
++#ifndef WIPHONE_HEADLESS_BENCHMARK
+     R_InitPointToAngle ();
+     printf ("\nR_InitPointToAngle");
+     R_InitTables ();
+@@ -803,7 +804,8 @@
+     printf ("\nR_InitSkyMap");
+     R_InitTranslationTables ();
+     printf ("\nR_InitTranslationsTables");
+-	
++#endif
++
+     framecount = 0;
+ }
+ 
+--- a/v_video.c
++++ b/v_video.c
+@@ -493,8 +493,11 @@
+ #ifdef EMBEDDED
+ void* framebuffer_init(unsigned);
+ #endif
+-void V_Init (void) 
+-{ 
++void V_Init (void)
++{
++#ifdef WIPHONE_HEADLESS_BENCHMARK
++    memset(screens, 0, sizeof(screens));
++#else
+     int		i;
+     byte*	base;
+ 		
+@@ -508,4 +511,5 @@
+ 
+     for (i=0 ; i<4 ; i++)
+ 	screens[i] = base + i*SCREENWIDTH*SCREENHEIGHT;
++#endif
+ }

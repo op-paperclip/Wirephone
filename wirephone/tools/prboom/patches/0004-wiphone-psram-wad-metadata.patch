@@ -1,0 +1,121 @@
+diff --git a/w_wad.c b/w_wad.c
+index faf1c09..eabd8c7 100644
+--- a/w_wad.c
++++ b/w_wad.c
+@@ -45,6 +45,47 @@
+ #include "w_wad.h"
+ #include "lprintf.h"
+ 
++#ifdef WIPHONE_ESP32_TARGET
++#include "esp_heap_caps.h"
++#include "soc/soc_memory_layout.h"
++#endif
++
++static void *W_MetadataMalloc(size_t size)
++{
++#ifdef WIPHONE_ESP32_TARGET
++  void *result = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++  if (!result || !esp_ptr_external_ram(result))
++    I_Error("W_MetadataMalloc: PSRAM allocation failed for %lu bytes",
++            (unsigned long)size);
++  return result;
++#else
++  return malloc(size);
++#endif
++}
++
++static void *W_MetadataRealloc(void *ptr, size_t size)
++{
++#ifdef WIPHONE_ESP32_TARGET
++  void *result = heap_caps_realloc(ptr, size,
++                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++  if (!result || !esp_ptr_external_ram(result))
++    I_Error("W_MetadataRealloc: PSRAM allocation failed for %lu bytes",
++            (unsigned long)size);
++  return result;
++#else
++  return realloc(ptr, size);
++#endif
++}
++
++static void W_MetadataFree(void *ptr)
++{
++#ifdef WIPHONE_ESP32_TARGET
++  heap_caps_free(ptr);
++#else
++  free(ptr);
++#endif
++}
++
+ //
+ // GLOBALS
+ //
+@@ -147,7 +188,7 @@ static void W_AddFile(wadfile_info_t *wadfile)
+   if (strncmp(header.identification, "IWAD", 4) && strncmp(header.identification, "PWAD", 4))
+   {
+     // Assume it's a single lump file
+-    lumpindex = fileinfo = malloc(sizeof(filelump_t));
++    lumpindex = fileinfo = W_MetadataMalloc(sizeof(filelump_t));
+     fileinfo->size = wadfile->size;
+     fileinfo->filepos = 0;
+     ExtractFileBase(wadfile->name, fileinfo->name);
+@@ -158,13 +199,13 @@ static void W_AddFile(wadfile_info_t *wadfile)
+     // It's a proper WAD file
+     size_t wadlumps = LONG(header.numlumps);
+     size_t length = wadlumps * sizeof(filelump_t);
+-    lumpindex = malloc(length);
++    lumpindex = W_MetadataMalloc(length);
+     W_Read(lumpindex, length, LONG(header.infotableofs), wadfile);
+     numlumps += wadlumps;
+   }
+ 
+   // Append the new lumps to lumpinfo
+-  lumpinfo = realloc(lumpinfo, numlumps * sizeof(lumpinfo_t));
++  lumpinfo = W_MetadataRealloc(lumpinfo, numlumps * sizeof(lumpinfo_t));
+   fileinfo = lumpindex;
+ 
+   for (size_t i = startlump; i < numlumps; i++, fileinfo++)
+@@ -179,7 +220,7 @@ static void W_AddFile(wadfile_info_t *wadfile)
+     memcpy(lump_p->name, fileinfo->name, 8);
+   }
+ 
+-  free(lumpindex);
++  W_MetadataFree(lumpindex);
+ 
+   lprintf(LO_INFO, " added %s:%s (%d lumps)\n",
+     wadfile->data ? "data" : "file",
+@@ -205,7 +246,7 @@ static int IsMarker(const char *marker, const char *name)
+ static void W_CoalesceMarkedResource(const char *start_marker,
+                                      const char *end_marker, int li_namespace)
+ {
+-  lumpinfo_t *marked = malloc(sizeof(*marked) * numlumps);
++  lumpinfo_t *marked = W_MetadataMalloc(sizeof(*marked) * numlumps);
+   size_t i, num_marked = 0, num_unmarked = 0;
+   int is_marked = 0, mark_end = 0;
+   lumpinfo_t *lump = lumpinfo;
+@@ -246,7 +287,7 @@ static void W_CoalesceMarkedResource(const char *start_marker,
+   // Append marked list to end of unmarked list
+   memcpy(lumpinfo + num_unmarked, marked, num_marked * sizeof(*marked));
+ 
+-  free(marked);                                   // free marked list
++  W_MetadataFree(marked);                         // free marked list
+ 
+   numlumps = num_unmarked + num_marked;           // new total number of lumps
+ 
+@@ -429,6 +470,16 @@ void W_TargetCloseFiles(void)
+       wadfiles[i].handle = NULL;
+     }
+ }
++
++void W_TargetShutdown(void)
++{
++  W_TargetCloseFiles();
++  W_MetadataFree(lumpinfo);
++  lumpinfo = NULL;
++  numlumps = 0;
++  numwadfiles = 0;
++  memset(wadfiles, 0, sizeof(wadfiles));
++}
+ #endif
+ 
+ //

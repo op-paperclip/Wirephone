@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "file": "0001-wiphone-benchmark-runtime.patch",
+      "sha256": "a3adfb4a2eb2d925cc7804226430e7f44f3a3bb2fffa41773df0a4d1c0818e46"
+    },
+    {
+      "file": "0002-wiphone-fixed-width-rng.patch",
+      "sha256": "60dc88598ef0988701fe7a56e1e5fe425161c515c7d71580b7e56298858f5cf9"
+    },
+    {
+      "file": "0003-wiphone-esp32-target.patch",
+      "sha256": "275a9ad542c910799e3d14b620f7c63f4fb53809748681e11339cc8013362be8"
+    },
+    {
+      "file": "0004-wiphone-psram-wad-metadata.patch",
+      "sha256": "83346b3625bfd104b2f32aeb0ff961820b02dc3ad6d21915d51e3bd8047c2729"
+    },
+    {
+      "file": "0005-wiphone-dedicated-psram-state.patch",
+      "sha256": "033c31bdfd8a2ebe2caac02b7270bc0762d0d93b6edabfa8acd73a8faa252f6b"
+    },
+    {
+      "file": "0006-wiphone-deterministic-state-tables.patch",
+      "sha256": "ae5ab60ab9cf84000cbd6f3887d576916f21ae6fc1cf316b881d39e9484249d7"
+    },
+    {
+      "file": "0007-wiphone-deterministic-benchmark-rngseed.patch",
+      "sha256": "0e2704f66427c0656285658c61a3ae41abee6925902fe794d4184396ceda1578"
+    }
+  ]
+}
